@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { MapPin, Clock, Instagram, IceCream, Star } from 'lucide-react'
 import { FLAVORS } from '../data/flavors'
 import FlavorCard from './FlavorCard'
@@ -30,7 +30,33 @@ export default function IbacoPage() {
     )
   }
 
-  const [paymentMethod, setPaymentMethod] = useState('Card')
+  const completeOrder = () => {
+    if (cartItems.length === 0) return
+
+    const summary = {
+      id: `IBACO-${Date.now()}`,
+      date: new Date().toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+      }),
+      items: cartItems,
+      paymentMethod,
+      shippingDetails,
+      subtotal: cartTotal,
+      total: cartTotal,
+    }
+
+    setOrderSummary(summary)
+    setCartItems([])
+    setCheckoutStep(0)
+    setPaymentMethod('COD')
+    setShippingDetails({ name: '', phone: '', street: '', city: '', pincode: '' })
+  }
+
+  const [paymentMethod, setPaymentMethod] = useState('COD')
+  const [cartVisible, setCartVisible] = useState(false)
+  const [checkoutStep, setCheckoutStep] = useState(0)
+  const [shippingDetails, setShippingDetails] = useState({ name: '', phone: '', street: '', city: '', pincode: '' })
+  const [orderSummary, setOrderSummary] = useState(null)
 
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const cartTotal = cartItems.reduce((sum, item) => {
@@ -38,11 +64,15 @@ export default function IbacoPage() {
     return sum + price * item.quantity
   }, 0)
 
-  const upiQrUrl = cartTotal > 0
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(
-        `upi://pay?pa=pb@upi&pn=Ibaco&am=${cartTotal}&cu=INR`
-      )}`
+  const upiPaymentUri = cartTotal > 0
+    ? `upi://pay?pa=ibaco@upi&pn=Ibaco&am=${cartTotal.toFixed(2)}&cu=INR`
     : ''
+
+  useEffect(() => {
+    if (cartVisible) {
+      document.getElementById('cartPage')?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [cartVisible, checkoutStep])
 
   return (
     <div style={{ background: '#1A0E08', minHeight: '100vh' }}>
@@ -57,9 +87,17 @@ export default function IbacoPage() {
             </span>
           </div>
           <nav className="hidden sm:flex gap-8 text-sm" style={{ fontFamily: "'Work Sans', sans-serif", color: '#C9B7A2' }}>
-            <a href="#flavors" className="hover:text-[#D4A83D] transition-colors">Flavors</a>
-            <a href="#story" className="hover:text-[#D4A83D] transition-colors">Our Story</a>
-            <a href="#visit" className="hover:text-[#D4A83D] transition-colors">Visit Us</a>
+            <a
+              href="#cartPage"
+              className="hover:text-[#D4A83D] transition-colors"
+              onClick={(e) => {
+                e.preventDefault()
+                setCartVisible(true)
+                setCheckoutStep(0)
+              }}
+            >
+              Your cart
+            </a>
           </nav>
         </div>
       </header>
@@ -72,7 +110,16 @@ export default function IbacoPage() {
           Small-batch ice cream, churned slow and served generous. Eight signature
           scoops, made fresh every morning.
         </p>
-        <a href="#flavors" className="inline-block px-7 py-3 rounded-full text-sm transition-transform hover:scale-105" style={{ background: '#D4A83D', color: '#1A0E08', fontFamily: "'Work Sans', sans-serif", fontWeight: 600 }}>
+        <a
+          href="/#flavors"
+          className="inline-block px-7 py-3 rounded-full text-sm transition-transform hover:scale-105"
+          style={{ background: '#D4A83D', color: '#1A0E08', fontFamily: "'Work Sans', sans-serif", fontWeight: 600 }}
+          onClick={(e) => {
+            e.preventDefault()
+            setCartVisible(false)
+            window.location.href = '/#flavors'
+          }}
+        >
           Explore the flavors
         </a>
       </section>
@@ -94,104 +141,270 @@ export default function IbacoPage() {
         </div>
       </section>
 
-      <section id="flavors" className="px-6 py-10" style={{ background: '#150B06' }}>
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl mb-8 text-center" style={{ fontFamily: "'Fraunces', serif", color: '#F7EEDD' }}>
-            This week's scoops
-          </h2>
-          <div className="flavor-grid">
-            {FLAVORS.map((f) => (
-              <FlavorCard key={f.name} flavor={f} onAddToCart={addToCart} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="px-6 py-10" style={{ background: '#1A0E08' }}>
-        <div className="max-w-6xl mx-auto cart-section">
-          <div className="cart-header">
-            <div>
-              <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 24 }}>
-                Your cart
-              </div>
-              <div style={{ color: '#8A7361', fontFamily: "'Work Sans', sans-serif" }}>
-                {cartCount} item{cartCount === 1 ? '' : 's'} added
-              </div>
-            </div>
-            <div style={{ color: '#D4A83D', fontFamily: "'Fraunces', serif", fontSize: 20 }}>
-              ₹{cartTotal.toLocaleString('en-IN')}
-            </div>
-          </div>
-
-          {cartItems.length === 0 ? (
-            <div className="cart-empty" style={{ color: '#C9B7A2', fontFamily: "'Work Sans', sans-serif" }}>
-              Your cart is empty. Add a flavor to begin!
-            </div>
-          ) : (
-            <>
-              <div className="cart-items">
-                {cartItems.map((item) => (
-                  <div key={item.name} className="cart-item">
-                    <div>
-                      <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontWeight: 700 }}>
-                        {item.name}
-                      </div>
-                      <div style={{ color: '#C9B7A2', fontFamily: "'Work Sans', sans-serif" }}>
-                        Qty: {item.quantity}
-                      </div>
-                    </div>
-                    <div className="cart-item-actions">
-                      <span style={{ color: '#D4A83D', fontFamily: "'Fraunces', serif" }}>
-                        ₹{(Number(item.price.replace(/[^0-9]/g, '')) * item.quantity).toLocaleString('en-IN')}
-                      </span>
-                      <button type="button" className="cart-remove-button" onClick={() => removeFromCart(item.name)}>
-                        Remove
-                      </button>
-                    </div>
-                  </div>
+      {!cartVisible ? (
+        <>
+          <section id="flavors" className="px-6 py-10" style={{ background: '#150B06' }}>
+            <div className="max-w-6xl mx-auto">
+              <h2 className="text-3xl mb-8 text-center" style={{ fontFamily: "'Fraunces', serif", color: '#F7EEDD' }}>
+                This week's scoops
+              </h2>
+              <div className="flavor-grid">
+                {FLAVORS.map((f) => (
+                  <FlavorCard key={f.name} flavor={f} onAddToCart={addToCart} />
                 ))}
               </div>
-              <div className="payment-section">
-                <div className="payment-card">
-                  <div className="payment-header">Checkout</div>
-                  <div className="payment-summary">
-                    Total to pay
-                    <span>₹{cartTotal.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="payment-methods">
-                    {['UPI', 'Card'].map((method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        className={`payment-method-button ${paymentMethod === method ? 'active' : ''}`}
-                        onClick={() => setPaymentMethod(method)}
-                      >
-                        {method}
-                      </button>
-                    ))}
-                  </div>
-                  {paymentMethod === 'UPI' && (
-                    <div className="payment-qr">
-                      <div className="payment-qr-title">Use any UPI app to complete the payment.</div>
-                      <div className="payment-qr-amount">Amount: ₹{cartTotal.toLocaleString('en-IN')}</div>
-                      <div className="payment-qr-image-wrapper">
-                        <img src={qrImage} alt="UPI QR" className="payment-qr-img" />
+            </div>
+          </section>
+
+        </>
+      ) : (
+        <section id="cartPage" className="px-6 py-10" style={{ background: '#1A0E08' }}>
+          <div className="max-w-6xl mx-auto cart-section">
+            {orderSummary ? (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ color: '#D4A83D', fontFamily: "'Fraunces', serif", fontSize: 28, marginBottom: '0.75rem' }}>
+                  Order complete
+                </div>
+                <div style={{ color: '#F7EEDD', marginBottom: '0.75rem' }}>
+                  Thank you, {orderSummary.shippingDetails.name || 'Customer'}! Your order is confirmed.
+                </div>
+                <div style={{ color: '#C9B7A2', marginBottom: '1.5rem' }}>
+                  Order ID: {orderSummary.id} · {orderSummary.date}
+                </div>
+                <div style={{ textAlign: 'left', background: '#2D1F16', padding: '1.5rem', borderRadius: 16 }}>
+                  <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 18, marginBottom: '1rem' }}>Bill summary</div>
+                  {orderSummary.items.map((item) => (
+                    <div key={item.name} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', color: '#C9B7A2' }}>
+                      <div>
+                        <div style={{ fontFamily: "'Fraunces', serif", color: '#F7EEDD' }}>{item.name}</div>
+                        <div style={{ fontSize: 12 }}>Qty: {item.quantity}</div>
                       </div>
-                      <div className="payment-qr-label">pb@upi</div>
+                      <div>₹{(Number(item.price.replace(/[^0-9]/g, '')) * item.quantity).toLocaleString('en-IN')}</div>
                     </div>
-                  )}
-                  <button type="button" className="checkout-button">
-                    Pay ₹{cartTotal.toLocaleString('en-IN')} now
+                  ))}
+                  <div style={{ borderTop: '1px solid #4A392C', margin: '1rem 0' }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#C9B7A2', marginBottom: '0.5rem' }}>
+                    <span>Subtotal</span>
+                    <span>₹{orderSummary.subtotal.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#C9B7A2', marginBottom: '0.5rem' }}>
+                    <span>Payment</span>
+                    <span>{orderSummary.paymentMethod}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F7EEDD', fontWeight: 700, marginTop: '0.75rem' }}>
+                    <span>Total</span>
+                    <span>₹{orderSummary.total.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+                <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    className="checkout-button"
+                    style={{ padding: '0.85rem 1.25rem', borderRadius: '999px', background: '#2D1F16', color: '#F7EEDD', border: '1px solid #4A392C' }}
+                    onClick={() => {
+                      setOrderSummary(null)
+                      setCartVisible(false)
+                    }}
+                  >
+                    Continue shopping
                   </button>
-                  <p className="payment-note">
-                    Complete your order with the preferred payment method once your scoops are in the cart.
-                  </p>
                 </div>
               </div>
-            </>
-          )}
-        </div>
-      </section>
+            ) : checkoutStep === 0 ? (
+              <>
+                <div className="cart-header">
+                  <div>
+                    <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 24 }}>
+                      Your cart
+                    </div>
+                    <div style={{ color: '#8A7361', fontFamily: "'Work Sans', sans-serif" }}>
+                      {cartCount} item{cartCount === 1 ? '' : 's'} added
+                    </div>
+                  </div>
+                  <div style={{ color: '#D4A83D', fontFamily: "'Fraunces', serif", fontSize: 20 }}>
+                    ₹{cartTotal.toLocaleString('en-IN')}
+                  </div>
+                </div>
+
+                {cartItems.length === 0 ? (
+                  <div className="cart-empty" style={{ color: '#C9B7A2', fontFamily: "'Work Sans', sans-serif" }}>
+                    Your cart is empty. Add a flavor to begin!
+                  </div>
+                ) : (
+                  <>
+                    <div className="cart-items">
+                      {cartItems.map((item) => (
+                        <div key={item.name} className="cart-item">
+                          <div>
+                            <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontWeight: 700 }}>
+                              {item.name}
+                            </div>
+                            <div style={{ color: '#C9B7A2', fontFamily: "'Work Sans', sans-serif" }}>
+                              Qty: {item.quantity}
+                            </div>
+                          </div>
+                          <div className="cart-item-actions">
+                            <span style={{ color: '#D4A83D', fontFamily: "'Fraunces', serif" }}>
+                              ₹{(Number(item.price.replace(/[^0-9]/g, '')) * item.quantity).toLocaleString('en-IN')}
+                            </span>
+                            <button type="button" className="cart-remove-button" onClick={() => removeFromCart(item.name)}>
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        className="checkout-button"
+                        style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '999px', background: '#D4A83D', color: '#1A0E08', fontWeight: 700 }}
+                        onClick={() => setCheckoutStep(1)}
+                      >
+                        Continue
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="order-steps mb-8" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '1rem' }}>
+                  {[
+                    { step: 1, title: 'Address' },
+                    { step: 2, title: 'Payment' },
+                    { step: 3, title: 'Confirm order' },
+                  ].map((item) => {
+                    const active = checkoutStep >= item.step
+                    return (
+                      <div key={item.step} style={{ background: active ? '#D4A83D' : '#2D1F16', borderRadius: 12, padding: '1rem', textAlign: 'center', color: active ? '#1A0E08' : '#F7EEDD' }}>
+                        <div style={{ width: 36, height: 36, borderRadius: '999px', background: active ? '#1A0E08' : '#4A392C', color: active ? '#D4A83D' : '#F7EEDD', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
+                          {item.step}
+                        </div>
+                        <div style={{ fontFamily: "'Fraunces', serif", fontSize: 16 }}>{item.title}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div style={{ background: '#2D1F16', padding: '1.5rem', borderRadius: 16 }}>
+                  {checkoutStep === 1 && (
+                    <div>
+                      <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 20, marginBottom: '1rem' }}>Fill delivery details</div>
+                      <div style={{ display: 'grid', gap: '1rem' }}>
+                        <input
+                          type="text"
+                          placeholder="Name"
+                          value={shippingDetails.name}
+                          onChange={(e) => setShippingDetails({ ...shippingDetails, name: e.target.value })}
+                          style={{ width: '100%', padding: '0.85rem', borderRadius: 10, border: '1px solid #4A392C', background: '#1A0E08', color: '#F7EEDD' }}
+                        />
+                        <input
+                          type="tel"
+                          placeholder="Phone"
+                          value={shippingDetails.phone}
+                          onChange={(e) => setShippingDetails({ ...shippingDetails, phone: e.target.value })}
+                          style={{ width: '100%', padding: '0.85rem', borderRadius: 10, border: '1px solid #4A392C', background: '#1A0E08', color: '#F7EEDD' }}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Street address"
+                          value={shippingDetails.street}
+                          onChange={(e) => setShippingDetails({ ...shippingDetails, street: e.target.value })}
+                          style={{ width: '100%', padding: '0.85rem', borderRadius: 10, border: '1px solid #4A392C', background: '#1A0E08', color: '#F7EEDD' }}
+                        />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                          <input
+                            type="text"
+                            placeholder="City"
+                            value={shippingDetails.city}
+                            onChange={(e) => setShippingDetails({ ...shippingDetails, city: e.target.value })}
+                            style={{ width: '100%', padding: '0.85rem', borderRadius: 10, border: '1px solid #4A392C', background: '#1A0E08', color: '#F7EEDD' }}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Pincode"
+                            value={shippingDetails.pincode}
+                            onChange={(e) => setShippingDetails({ ...shippingDetails, pincode: e.target.value })}
+                            style={{ width: '100%', padding: '0.85rem', borderRadius: 10, border: '1px solid #4A392C', background: '#1A0E08', color: '#F7EEDD' }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {checkoutStep === 2 && (
+                    <div>
+                      <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 20, marginBottom: '1rem' }}>Choose payment</div>
+                      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
+                        {['UPI', 'COD'].map((method) => (
+                          <button
+                            key={method}
+                            type="button"
+                            onClick={() => setPaymentMethod(method)}
+                            style={{ flex: 1, padding: '0.85rem', borderRadius: 12, border: paymentMethod === method ? '1px solid #D4A83D' : '1px solid #4A392C', background: paymentMethod === method ? '#D4A83D' : '#2D1F16', color: paymentMethod === method ? '#1A0E08' : '#F7EEDD' }}
+                          >
+                            {method}
+                          </button>
+                        ))}
+                      </div>
+                      {paymentMethod === 'UPI' ? (
+                        <div style={{ textAlign: 'center' }}>
+                          <div style={{ color: '#C9B7A2', marginBottom: '1rem' }}>Scan this UPI QR to pay ₹{cartTotal.toLocaleString('en-IN')}</div>
+                          <img src={qrImage} alt="UPI QR" className="payment-qr-img" style={{ width: 220, margin: '0 auto', display: 'block' }} />
+                          <div style={{ color: '#C9B7A2', marginTop: '0.75rem' }}>ibaco@upi</div>
+                        </div>
+                      ) : (
+                        <div style={{ color: '#C9B7A2' }}>Cash on delivery selected. Pay when the order arrives.</div>
+                      )}
+                    </div>
+                  )}
+                  {checkoutStep === 3 && (
+                    <div>
+                      <div style={{ color: '#F7EEDD', fontFamily: "'Fraunces', serif", fontSize: 20, marginBottom: '1rem' }}>Confirm your order</div>
+                      <div style={{ color: '#C9B7A2', marginBottom: '1rem' }}>
+                        Name: {shippingDetails.name || '-'}
+                        <br />
+                        Phone: {shippingDetails.phone || '-'}
+                        <br />
+                        Address: {shippingDetails.street || '-'}, {shippingDetails.city || '-'} - {shippingDetails.pincode || '-'}
+                        <br />
+                        Payment: {paymentMethod}
+                      </div>
+                      <div style={{ color: '#C9B7A2' }}>Total payable amount: ₹{cartTotal.toLocaleString('en-IN')}</div>
+                    </div>
+                  )}
+                </div>
+                <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    className="checkout-button"
+                    style={{ flex: 1, padding: '0.85rem', borderRadius: '999px', background: '#2D1F16', color: '#F7EEDD', border: '1px solid #4A392C' }}
+                    onClick={() => setCheckoutStep((step) => Math.max(step - 1, 1))}
+                    disabled={checkoutStep === 1}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="checkout-button"
+                    style={{ flex: 1, padding: '0.85rem', borderRadius: '999px', background: '#D4A83D', color: '#1A0E08', fontWeight: 700 }}
+                    onClick={() => {
+                      if (checkoutStep === 3) {
+                        completeOrder()
+                      } else {
+                        setCheckoutStep((step) => Math.min(step + 1, 3))
+                      }
+                    }}
+                  >
+                    {checkoutStep === 3 ? 'Finish order' : 'Next'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      <DripDivider flip />
 
       <DripDivider flip />
 
